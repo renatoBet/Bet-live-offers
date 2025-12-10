@@ -1,0 +1,42 @@
+version: "3.8"
+services:
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: offeruser
+      POSTGRES_PASSWORD: offerpass
+      POSTGRES_DB: offerdb
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./backend/src/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+
+  backend:
+    build: ./backend
+    depends_on:
+      - db
+    environment:
+      - DATABASE_URL=postgresql://offeruser:offerpass@db:5432/offerdb
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./backend/src:/usr/src/app/src
+    command: ["node", "src/server.js"]
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:4000
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend/src:/usr/src/app/src
+    command: ["npm", "run", "dev"]
+
+volumes:
+  db-data:
